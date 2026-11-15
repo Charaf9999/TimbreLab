@@ -106,7 +106,7 @@ def main():
         dataset = import_dataset()
         with st.expander("Prepare features from WAV recordings"):
             st.markdown("Single WAV: open **Results → Listen, measure, predict**. "
-                        "For labelled preparation, see [Charaf's extraction instructions]"
+                        "For labelled preparation, see [dataset preparation instructions]"
                         "(https://github.com/Charaf9999/TimbreLab/blob/fb5350dc15c15eb48c38c8bf197a60e328802c77/docs/audio-dataset.md).")
             st.caption("Prepare labelled folders with python -m audio.batch. "
                        "See the linked instructions for dataset preparation and duplicate grouping.")
@@ -252,7 +252,8 @@ def main():
         configuration = {**settings, "dataset_sha256": sha256(content).hexdigest(),
                          "source": source, "dataset_name": filename, "synthetic_example": source in EXAMPLES,
                          "row_count": len(table)}
-        if matching_audit(content):
+        is_gtzan = matching_audit(content) is not None
+        if is_gtzan:
             configuration["dataset_feature_version"] = "audio_v1"
         if st.button("Run analysis", type="primary", disabled=bool(errors), icon=":material/graphic_eq:"):
             st.session_state.pop("result", None)
@@ -261,7 +262,10 @@ def main():
                     if task == "clustering":
                         result = analysis.run_clustering(table.copy(), features, k)
                     else:
-                        result = models.train_supervised(table.copy(), task, target, features, model_name, group_column)
+                        split_options = {"use_gtzan_split": True} if is_gtzan and task == "classification" and target == "genre" else {}
+                        result = models.train_supervised(
+                            table.copy(), task, target, features, model_name, group_column, **split_options
+                        )
                     validate_result(result, task, features, model_name)
                     result["metadata"] = {**result["metadata"], "input": configuration}
                     st.session_state["result"] = result

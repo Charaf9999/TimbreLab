@@ -13,7 +13,7 @@ from timbrelab.contracts import AUDIO_FEATURES, AUDIO_FEATURE_VERSION
 
 
 def extract_upload(content, filename):
-    """Use Charaf's extractor; close the WAV before reading it on Windows."""
+    """Use the shared extractor; close the WAV before reading it on Windows."""
     name = Path(filename).name
     if not name.lower().endswith(".wav"):
         raise ValueError("Choose a WAV file.")

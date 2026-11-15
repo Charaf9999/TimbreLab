@@ -15,6 +15,7 @@ from timbrelab.contracts import MODELS
 from timbrelab.studio import section_heading
 
 METRIC_DETAILS = {
+    "f1_macro": ("Macro F1", "Balances precision and recall, giving each class equal weight."),
     "accuracy": ("Accuracy", "Share of predictions that match the actual label."),
     "macro_f1": ("Macro F1", "Balances precision and recall, giving each class equal weight."),
     "mae": ("Mean absolute error", "Average prediction error in the target's units. Lower is better."),

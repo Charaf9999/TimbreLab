@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DESTINATION = ROOT / "output" / "TimbreLab-ui-studio.zip"
 ROOT_FILES = (
     ".gitignore", ".gitattributes", ".streamlit/config.toml", "README.md", "app.py",
-    "requirements.txt", "requirements-lock.txt",
+    "requirements.txt", "requirements-lock.txt", "requirements-dev.txt",
 )
 SOURCE_DIRECTORIES = {
     "analysis": {".py"},
@@ -44,7 +44,7 @@ def build_source_zip(destination=DESTINATION):
         "target_repository": "https://github.com/Charaf9999/TimbreLab",
         "suggested_branch": "ui/music-studio",
         "publication": "Local source package; this script does not create branches or push to GitHub.",
-        "status": "Dataset and audio integration candidate; supervised training, clustering and second-laptop acceptance are pending.",
+        "status": "Dataset and audio integration candidate; supervised training and clustering are connected; second-laptop acceptance is pending.",
         "files": [{"path": name, "bytes": len(content), "sha256": sha256(content).hexdigest()}
                   for name, content in sorted(payloads.items())],
     }

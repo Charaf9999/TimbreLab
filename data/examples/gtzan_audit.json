@@ -98,5 +98,5 @@
   ],
   "grouping_limit": "IDs group exact decoded-audio duplicates only. Near duplicates and repeated artists still require review before final evaluation.",
   "dataset_sha256": "6d497b929286a6bd94feaa464532cd01577d5f6d75339b31788ad48d4c25711d",
-  "provenance": "Charaf handoff: TimbreLab-dataset-handoff.zip; original local audit retained in data/processed/handoff. Local machine path removed from this shared copy."
+  "provenance": "Dataset handoff: TimbreLab-dataset-handoff.zip; original local audit retained in data/processed/handoff. Local machine path removed from this shared copy."
 }
