@@ -264,6 +264,8 @@ def compare_models(
     model_names: list[str],
     group_column: str | None = None,
     degree: int = 2,
+    *,
+    use_gtzan_split: bool = False,
 ) -> pd.DataFrame:
     """Compare plusieurs modèles sur un découpage reproductible identique.
 
@@ -272,6 +274,9 @@ def compare_models(
     """
     rows = []
     for name in model_names:
-        result = train_supervised(table, task, target, features, name, group_column, degree)
+        result = train_supervised(
+            table, task, target, features, name, group_column, degree,
+            use_gtzan_split=use_gtzan_split,
+        )
         rows.append({"model_name": name, **result["metrics"]})
     return pd.DataFrame(rows)
