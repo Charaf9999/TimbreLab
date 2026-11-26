@@ -5,6 +5,7 @@ from html import escape
 from pathlib import Path
 
 import streamlit as st
+from timbrelab.i18n import t, translated_html
 
 ROOT = Path(__file__).resolve().parents[1]
 ARTWORK = ROOT / "assets" / "studio-atmosphere.png"
@@ -22,14 +23,14 @@ def render_studio_header():
     artwork = artwork_data_uri(ARTWORK.stat().st_mtime_ns)
     st.html(f'<style>:root {{ --studio-art: url("{artwork}"); }}\n{css}</style>')
     with st.container(key="studio-masthead"):
-        st.html("""
+        st.html(translated_html("""
             <div class="studio-brand">
                 <span class="studio-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
                 <div><span class="studio-wordmark">TimbreLab<span class="brand-dot">.</span></span>
                 <span class="studio-descriptor">MUSIC FEATURE STUDIO</span></div>
             </div>
-        """)
-    st.html("""
+        """))
+    st.html(translated_html("""
         <div class="studio-atmosphere" aria-hidden="true">
             <div class="atmosphere-image"></div>
             <div class="ambient-halo halo-one"></div><div class="ambient-halo halo-two"></div>
@@ -48,17 +49,18 @@ def render_studio_header():
                 <span>A different way to listen.</span>
             </div>
         </section>
-    """)
+    """))
 
 
 def section_heading(step, title, description=None):
     """Render an escaped, consistently styled heading for a workspace step."""
-    detail = f'<p class="chapter-description">{escape(description)}</p>' if description else ""
+    step = step.split(" / ")[0] + " / " + t(step.split(" / ")[-1].title()).upper()
+    detail = f'<p class="chapter-description">{escape(t(description))}</p>' if description else ""
     st.html(f'<div class="chapter-heading"><p class="chapter-kicker">{escape(step)}</p>'
-            f'<h2>{escape(title)}</h2>{detail}</div>')
+            f'<h2>{escape(t(title))}</h2>{detail}</div>')
 
 
 def show_footer():
     """Close the workspace with a quiet brand signature."""
-    st.html('<footer class="studio-footer"><span>TimbreLab / MUSIC FEATURE STUDIO</span>'
-            '<span>For the art of understanding sound.</span></footer>')
+    st.html(translated_html('<footer class="studio-footer"><span>TimbreLab / MUSIC FEATURE STUDIO</span>'
+            '<span>For the art of understanding sound.</span></footer>'))
