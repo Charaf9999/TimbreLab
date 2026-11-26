@@ -18,6 +18,7 @@ exports/
 !data/examples/*.wav
 /docs/*
 !/docs/audio-journey.md
+!/docs/guide-utilisateur.md
 !/docs/figures/
 /docs/figures/*
 !/docs/figures/audio-journey-waveforms.png

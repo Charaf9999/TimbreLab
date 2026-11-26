@@ -5,17 +5,31 @@ of music features, inspect its columns, configure an analysis, and export a sess
 
 ## Workspace
 
-The workspace has five steps: **Import → Explore → Configure → Results → Export**.
+The workspace has five steps: **Import → Explore → Configure → Results → Export**, plus a
+**Guide** tab (tutorial and how each algorithm works, in English or French).
 
-- One clearly labelled synthetic music example and a local CSV import panel.
+- **Data sources:** built-in datasets (synthetic walkthrough, real GTZAN features, restaurant
+  tips, and scikit-learn's Iris, Wine, Breast cancer and Diabetes), local CSV import, a public
+  CSV link or an OpenML dataset (**Link or platform**), or a table typed by hand (**Create a table**).
 - Comma, semicolon and tab separators; UTF-8 and Windows-1252 input.
 - Row preview, column types, missing values, duplicate counts and numeric summaries.
-- Numeric distributions and category counts, with CSV and PNG downloads.
-- Genre classification, audio regression (tempo/BPM by default) and clustering of music clips.
-- Target/ID exclusion, numeric predictor selection, input checks and grouped-split selection.
-- Results with score explanations, a task-specific chart and a table.
-- Individual downloads and a session ZIP with a numbered Start Here guide.
+- Distributions, category counts, a correlation matrix and a coloured scatter plot, with downloads.
+- **Cleaning:** remove duplicate rows, columns, or rows with missing values.
+- **Preparation (fitted on training rows only):** mean/median/mode imputation; z-score, min–max,
+  robust or no scaling; automatic one-hot encoding of text predictors (≤ 30 categories).
+- Classification (7 models), regression (simple, multiple, polynomial degree 2–5) and K-means,
+  each with tunable hyperparameters and a plain-language explanation.
+- **Validation:** held-out test split (grouped by recording for audio), optional k-fold
+  cross-validation on the training rows, naive baselines, and **Compare all models** on one split.
+- **Results:** confusion matrix, per-class precision/recall/F1, most frequent mistakes, feature
+  importance, fitted curve and residuals, Layla's PCA map and cluster profiles, elbow/silhouette
+  scan, clusters-versus-labels table, and training warnings (e.g. non-convergence).
+- Individual downloads and a session ZIP with a numbered Start Here guide and every chart.
 - Configuration download and clearing of previous results when analysis inputs change.
+
+Default settings reproduce the team's validated results exactly (Random Forest: 64.0 % accuracy,
+0.633 macro F1 on the shared GTZAN split). A French user guide mapping every requirement of the
+brief to the application is in [`docs/guide-utilisateur.md`](docs/guide-utilisateur.md).
 
 **Preview sample results** opens a separate walkthrough with illustrative predictions.
 Its exports are labelled as a sample session. For real results, run a model from Configure. Single-WAV extraction uses Charaf's extractor.
@@ -85,11 +99,19 @@ decorative; it does not play audio or indicate model activity.
 | `.streamlit/config.toml` | Theme colors and local app settings |
 | `timbrelab/results.py` | Results screen, file downloads and session ZIP |
 | `timbrelab/charts.py` | Exploration and result charts |
+| `timbrelab/insights.py` | Per-class scores, importance, fitted curve, comparison, elbow and correlation charts |
+| `timbrelab/sources.py` | Built-in datasets, CSV links, OpenML and the starter table |
+| `timbrelab/guide.py` | In-app tutorial (Guide tab) |
+| `timbrelab/i18n.py` | English/French interface text |
+| `models/supervised.py` | Basma's trainer: split, preprocessing, metrics, cross-validation, comparison |
+| `models/preparation.py` | Imputation, scaling and one-hot encoding pipeline |
+| `models/catalog.py` | Hyperparameters and algorithm explanations |
+| `analysis/clustering.py` | Layla's K-means, label agreement and k scan |
 
-The app supports up to 20 MB, 100,000 rows and 200 columns. Numeric predictors are
-supported in this version. Text target labels are supported for classification;
-text predictors need a future encoding workflow. Columns ending in `_id` and
-standard ID names are automatically excluded. Mark other identifier columns manually.
+The app supports up to 20 MB, 100,000 rows and 200 columns. Numeric predictors are used
+as they are; text predictors with at most 30 distinct values are one-hot encoded inside the
+fitted pipeline. Text target labels are supported for classification. Columns ending in `_id`
+and standard ID names are automatically excluded. Mark other identifier columns manually.
 
 ## Backend interfaces
 
@@ -97,9 +119,19 @@ The interface calls these shared entry points:
 
 ```python
 audio.extract_audio_features(wav_path)
-models.train_supervised(table, task, target, features, model_name, group_column=None)
-analysis.run_clustering(table, features, k)
+models.train_supervised(table, task, target, features, model_name, group_column=None, degree=2,
+                        *, use_gtzan_split=False, preparation=None, hyperparameters=None, cv_folds=0)
+models.compare_models(table, task, target, features, model_names, group_column=None, degree=2,
+                      *, use_gtzan_split=False, preparation=None, cv_folds=0)
+analysis.run_clustering(table, features, k, *, preparation=None, label_column=None)
+analysis.scan_k(table, features, k_values=range(2, 11), *, preparation=None)
 ```
+
+`preparation` is `{"imputation": "median"|"mean"|"most_frequent", "scaling":
+"auto"|"standard"|"minmax"|"robust"|"none"}`; the defaults (`median`, `auto`) build the same
+pipeline as before. Metadata now also records the preparation, hyperparameters, estimator,
+fit time, cross-validation scores, warnings, feature importance and, for one-predictor
+regressions, the fitted curve.
 
 Training and clustering return a dictionary with `pipeline`, `metrics`,
 `predictions` and `metadata`. Supervised prediction rows contain `row_id`, `actual`
