@@ -7,24 +7,30 @@ Pour GTZAN, recording_id protège contre les doublons entre train et test.
 from __future__ import annotations
 
 from collections.abc import Callable
+from time import perf_counter
+import warnings
 
 import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator
 from sklearn.dummy import DummyClassifier, DummyRegressor
-from sklearn.impute import SimpleImputer
+from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LinearRegression, LogisticRegression
-from sklearn.metrics import accuracy_score, f1_score, mean_absolute_error, r2_score
-from sklearn.model_selection import GroupShuffleSplit, train_test_split
+from sklearn.metrics import (accuracy_score, f1_score, mean_absolute_error, mean_squared_error,
+                             precision_score, r2_score, recall_score)
+from sklearn.model_selection import (GroupKFold, GroupShuffleSplit, KFold, StratifiedGroupKFold,
+                                     StratifiedKFold, cross_validate, train_test_split)
 from sklearn.naive_bayes import GaussianNB
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import PolynomialFeatures, StandardScaler
 from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeClassifier
 from audio.random_forest import make_random_forest, recording_split
 from audio.schema import FEATURE_COLUMNS as AUDIO_FEATURES, FEATURE_VERSION
+from models.catalog import coerce_hyperparameters
+from models.preparation import (as_model_input, build_preprocessing, normalise_preparation,
+                                prepared_feature_names, split_feature_types)
 
 RANDOM_STATE = 42
 TEST_SIZE = 0.20
@@ -72,8 +78,9 @@ def _validated_data(table, task, target, features, group_column, model_name, deg
         ))
     if target in features or any(f in ("clip_id", "recording_id", "row_id") for f in features):
         raise ValueError("La cible et les identifiants ne doivent pas être des prédicteurs.")
-    if not all(pd.api.types.is_numeric_dtype(table[f]) for f in features):
-        raise ValueError("La première version accepte uniquement des caractéristiques numériques.")
+    _, categorical = split_feature_types(table, features)
+    if categorical and model_name in ("linear_simple", "simple_linear", "polynomial"):
+        raise ValueError("Les régressions simple et polynomiale exigent une caractéristique numérique.")
     if task == "classification" and model_name not in CLASSIFIERS and model_name not in CLASSIFIER_ALIASES:
         raise ValueError(f"Modèle de classification inconnu : {model_name}.")
     if task == "regression" and model_name not in REGRESSORS:
@@ -115,7 +122,7 @@ def _validated_data(table, task, target, features, group_column, model_name, deg
         if work[group_column].nunique() < 2:
             raise ValueError("Il faut au moins deux groupes distincts.")
     # Les valeurs manquantes peuvent être imputées ; les colonnes totalement vides non.
-    X = work[features].replace([np.inf, -np.inf], np.nan)
+    X = as_model_input(work, features)
     if X.isna().all().any():
         bad = X.columns[X.isna().all()].tolist()
         raise ValueError("Caractéristiques complètement vides : " + ", ".join(bad))
@@ -132,8 +139,16 @@ def train_supervised(
     degree: int = 2,
     *,
     use_gtzan_split: bool = False,
+    preparation: dict | None = None,
+    hyperparameters: dict | None = None,
+    cv_folds: int = 0,
 ) -> dict:
     """Retourne un dict avec pipeline, metrics, predictions, metadata.
+
+    preparation: {"imputation": median|mean|most_frequent,
+        "scaling": auto|standard|minmax|robust|none}; ajusté sur le train uniquement.
+    hyperparameters: réglages du modèle (voir models.catalog.HYPERPARAMETERS).
+    cv_folds: si >= 2, validation croisée (groupée si group_column) sur le train.
 
     task: 'classification' ou 'regression'.
     model_name (classification): logistic_regression, decision_tree, gaussian_nb,
@@ -144,6 +159,11 @@ def train_supervised(
     work, X, group_column, dropped_targets = _validated_data(
         table, task, target, features, group_column, model_name, degree
     )
+    preparation = normalise_preparation(preparation)
+    canonical = CLASSIFIER_ALIASES.get(model_name, model_name)
+    params = coerce_hyperparameters(canonical, hyperparameters) if task == "classification" else {}
+    if isinstance(cv_folds, bool) or not isinstance(cv_folds, int) or cv_folds < 0 or cv_folds == 1 or cv_folds > 20:
+        raise ValueError("cv_folds doit valoir 0 (désactivé) ou un entier de 2 à 20.")
     y = work[target]
     excluded_rows = 0
     if use_gtzan_split:
@@ -188,22 +208,31 @@ def train_supervised(
         if model_name == "knn" and len(X_train) < 5:
             raise ValueError("KNN nécessite au moins cinq exemples d'entraînement.")
 
-    steps = [("imputer", SimpleImputer(strategy="median"))]
-    if model_name == "polynomial":
-        steps.append(("polynomial", PolynomialFeatures(degree=degree, include_bias=False)))
-    if model_name not in ("decision_tree", "random_forest"):
-        steps.append(("scaler", StandardScaler()))
-    preprocessing = Pipeline(steps)
+    def make_pipeline():
+        preprocessing = build_preprocessing(
+            work, features, canonical, preparation, degree if model_name == "polynomial" else None
+        )
+        if task == "classification":
+            estimator = CLASSIFIERS[canonical]()
+            if params:
+                estimator.set_params(**params)
+        else:
+            estimator = LinearRegression()
+        return Pipeline([("preprocessing", preprocessing), ("model", estimator)])
 
+    run_warnings: list[str] = []
+    pipeline = make_pipeline()
+    started = perf_counter()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", ConvergenceWarning)
+        pipeline.fit(X_train, y_train)
+    fit_seconds = perf_counter() - started
+    run_warnings += _summarise_warnings(caught)
+    predicted = pipeline.predict(X_test)
     if task == "classification":
-        estimator = CLASSIFIERS[CLASSIFIER_ALIASES.get(model_name, model_name)]()
         baseline = DummyClassifier(strategy="most_frequent")
     else:
-        estimator = LinearRegression()
         baseline = DummyRegressor(strategy="mean")
-    pipeline = Pipeline([("preprocessing", preprocessing), ("model", estimator)])
-    pipeline.fit(X_train, y_train)
-    predicted = pipeline.predict(X_test)
     baseline.fit(X_train, y_train)
     baseline_pred = baseline.predict(X_test)
 
@@ -211,16 +240,29 @@ def train_supervised(
         metrics = {
             "accuracy": float(accuracy_score(y_test, predicted)),
             "f1_macro": float(f1_score(y_test, predicted, average="macro", zero_division=0)),
+            "precision_macro": float(precision_score(y_test, predicted, average="macro", zero_division=0)),
+            "recall_macro": float(recall_score(y_test, predicted, average="macro", zero_division=0)),
             "baseline_accuracy": float(accuracy_score(y_test, baseline_pred)),
             "baseline_f1_macro": float(f1_score(y_test, baseline_pred, average="macro", zero_division=0)),
         }
     else:
         metrics = {
             "mae": float(mean_absolute_error(y_test, predicted)),
+            "rmse": float(np.sqrt(mean_squared_error(y_test, predicted))),
             "r2": float(r2_score(y_test, predicted)),
             "baseline_mae": float(mean_absolute_error(y_test, baseline_pred)),
             "baseline_r2": float(r2_score(y_test, baseline_pred)),
         }
+    cv_scores = None
+    if cv_folds:
+        cv_scores, cv_warnings = _cross_validate(
+            make_pipeline, X_train, y_train, task, cv_folds,
+            work.iloc[train_idx][group_column] if group_column else None,
+        )
+        run_warnings += [w for w in cv_warnings if w not in run_warnings]
+        for name, scores in (cv_scores or {}).items():
+            metrics[f"cv_{name}_mean"] = float(np.mean(scores))
+            metrics[f"cv_{name}_std"] = float(np.std(scores))
     preds = pd.DataFrame({
         "row_id": work.iloc[test_idx]["__row_id__"].to_numpy(),
         "actual": y_test.to_numpy(),
@@ -247,6 +289,16 @@ def train_supervised(
         "shared_gtzan_split": use_gtzan_split,
         "polynomial_degree": degree if model_name == "polynomial" else None,
         "feature_version": FEATURE_VERSION if target == "genre" and tuple(features) == AUDIO_FEATURES else None,
+        "preparation": preparation,
+        "hyperparameters": {k: (list(v) if isinstance(v, tuple) else v) for k, v in params.items()},
+        "estimator": type(pipeline.named_steps["model"]).__name__,
+        "fit_seconds": round(fit_seconds, 3),
+        "cv_folds": cv_folds or None,
+        "cv_scores": cv_scores,
+        "warnings": run_warnings,
+        "feature_importance": _feature_importance(pipeline, features),
+        "fit_curve": _fit_curve(pipeline, work, features, test_idx) if model_name in (
+            "linear_simple", "simple_linear", "polynomial") else None,
     }
     return {
         "pipeline": pipeline,
@@ -266,6 +318,8 @@ def compare_models(
     degree: int = 2,
     *,
     use_gtzan_split: bool = False,
+    preparation: dict | None = None,
+    cv_folds: int = 0,
 ) -> pd.DataFrame:
     """Compare plusieurs modèles sur un découpage reproductible identique.
 
@@ -276,7 +330,73 @@ def compare_models(
     for name in model_names:
         result = train_supervised(
             table, task, target, features, name, group_column, degree,
-            use_gtzan_split=use_gtzan_split,
+            use_gtzan_split=use_gtzan_split, preparation=preparation, cv_folds=cv_folds,
         )
-        rows.append({"model_name": name, **result["metrics"]})
+        rows.append({"model_name": name, **result["metrics"],
+                     "warnings": " | ".join(result["metadata"]["warnings"])})
     return pd.DataFrame(rows)
+
+
+CONVERGENCE_MESSAGE = ("The optimiser stopped before converging; consider more iterations "
+                       "or stronger regularisation.")
+
+
+def _summarise_warnings(caught) -> list[str]:
+    if any(issubclass(item.category, ConvergenceWarning) for item in caught):
+        return [CONVERGENCE_MESSAGE]
+    return []
+
+
+def _cross_validate(make_pipeline, X, y, task, folds, groups):
+    """K-fold validation on the training rows only, keeping groups together."""
+    if task == "classification":
+        if groups is not None:
+            splitter = StratifiedGroupKFold(folds, shuffle=True, random_state=RANDOM_STATE)
+        else:
+            splitter = StratifiedKFold(folds, shuffle=True, random_state=RANDOM_STATE)
+        scoring = {"accuracy": "accuracy", "f1_macro": "f1_macro"}
+    else:
+        splitter = GroupKFold(folds) if groups is not None else KFold(folds, shuffle=True, random_state=RANDOM_STATE)
+        scoring = {"r2": "r2", "mae": "neg_mean_absolute_error"}
+    try:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ConvergenceWarning)
+            warnings.filterwarnings("ignore", message=".*least populated class.*")
+            scores = cross_validate(make_pipeline(), X, y, cv=splitter, scoring=scoring,
+                                    groups=None if groups is None else groups.to_numpy(), error_score="raise")
+    except ValueError as exc:
+        return None, [f"Cross-validation skipped: {exc}"]
+    result = {name: [float(-v) if name == "mae" else float(v) for v in scores[f"test_{name}"]]
+              for name in scoring}
+    return result, _summarise_warnings(caught)
+
+
+def _feature_importance(pipeline, features):
+    """Importance from trees, or mean absolute coefficients from linear models."""
+    model = pipeline.named_steps["model"]
+    names = prepared_feature_names(pipeline.named_steps["preprocessing"], features)
+    if hasattr(model, "feature_importances_"):
+        values = np.asarray(model.feature_importances_, dtype=float)
+        kind = "impurity_importance"
+    elif getattr(model, "kernel", "linear") == "linear" and hasattr(model, "coef_"):
+        coef = np.asarray(model.coef_, dtype=float)
+        values = np.abs(coef).mean(axis=0) if coef.ndim == 2 else np.abs(coef)
+        kind = "mean_abs_coefficient"
+    else:
+        return None
+    if len(values) != len(names):
+        return None
+    order = np.argsort(values)[::-1]
+    return {"kind": kind, "features": [names[i] for i in order], "values": [float(values[i]) for i in order]}
+
+
+def _fit_curve(pipeline, work, features, test_idx):
+    """Points of the fitted line or curve for one-predictor regressions."""
+    feature = features[0]
+    column = pd.to_numeric(work[feature], errors="coerce").replace([np.inf, -np.inf], np.nan).dropna()
+    if column.empty:
+        return None
+    grid = np.linspace(column.min(), column.max(), 120)
+    curve = pipeline.predict(pd.DataFrame({feature: grid}))
+    return {"feature": feature, "x": grid.tolist(), "y": [float(v) for v in curve],
+            "test_x": [None if pd.isna(v) else float(v) for v in work.iloc[test_idx][feature]]}
