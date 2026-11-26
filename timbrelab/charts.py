@@ -1,6 +1,7 @@
 """Initial UI exploration chart, independent of the future model figures."""
 
 from io import BytesIO
+from timbrelab.i18n import t
 
 import matplotlib
 matplotlib.use("Agg")
@@ -31,19 +32,19 @@ def exploration_chart(table, column):
     fig, ax = studio_axes()
     values = table[column].dropna()
     if values.empty:
-        ax.text(0.5, 0.5, "No values to display", ha="center", color="#f4efe5", transform=ax.transAxes)
+        ax.text(0.5, 0.5, t("No values to display"), ha="center", color="#f4efe5", transform=ax.transAxes)
     elif values.dtype.kind in "iuf":
         values = values[np.isfinite(values)]
         ax.hist(values, bins=min(20, max(1, values.nunique())), color=ACCENT, edgecolor=SURFACE)
-        ax.set_ylabel("Rows")
+        ax.set_ylabel(t("Rows"))
     else:
         counts = values.astype(str).value_counts().head(15)
         ax.barh(counts.index[::-1], counts.values[::-1], color=ACCENT)
         ax.set_ylabel(column)
-        ax.set_xlabel("Rows")
+        ax.set_xlabel(t("Rows"))
     if values.dtype.kind in "iuf":
         ax.set_xlabel(column)
-    ax.set_title(f"{column} · distribution", loc="left", pad=12, color="#f4efe5")
+    ax.set_title(t(f"{column} · distribution"), loc="left", pad=12, color="#f4efe5")
     return fig
 
 
@@ -65,12 +66,12 @@ def result_chart(task, predictions):
             for row, col in np.ndindex(values.shape):
                 color = "#172019" if values[row, col] > values.max() * .57 else "#f4efe5"
                 ax.text(col, row, str(values[row, col]), ha="center", va="center", color=color)
-            ax.set(xlabel="Predicted label", ylabel="Actual label", title="Where the labels matched")
+            ax.set(xlabel=t("Predicted label"), ylabel=t("Actual label"), title=t("Where the labels matched"))
             explanation = "Read across an actual label to see what the model predicted. The diagonal shows correct predictions."
         else:
             correct = int((actual == predicted).sum())
             ax.barh(["Matched", "Different"], [correct, len(actual) - correct], color=[GOLD, ACCENT])
-            ax.set(xlabel="Rows", title="Label matches across all classes")
+            ax.set(xlabel=t("Rows"), title=t("Label matches across all classes"))
             explanation = "This summary combines all classes. See the prediction table for individual labels."
     elif task == "regression":
         actual = pd.to_numeric(predictions["actual"], errors="coerce").to_numpy(dtype=float, na_value=np.nan)
@@ -83,13 +84,13 @@ def result_chart(task, predictions):
         low, high = min(actual.min(), predicted.min()), max(actual.max(), predicted.max())
         ax.plot([low, high], [low, high], color=GOLD, linestyle="--")
         ax.scatter(actual, predicted, color=ACCENT, alpha=.75, s=23)
-        ax.set(xlabel="Actual value", ylabel="Predicted value", title="Actual vs. predicted")
+        ax.set(xlabel=t("Actual value"), ylabel=t("Predicted value"), title=t("Actual vs. predicted"))
         explanation = "Points closer to the gold line are closer to the actual values."
     else:
         counts = predictions["cluster"].astype("string").fillna("(missing)").value_counts()
         shown = counts.head(15).iloc[::-1]
         ax.barh(shown.index, shown.values, color=ACCENT)
-        ax.set(xlabel="Rows", ylabel="Cluster", title="Rows per cluster")
+        ax.set(xlabel=t("Rows"), ylabel=t("Cluster"), title=t("Rows per cluster"))
         explanation = "The bars show how many rows landed in each group."
         if len(counts) > 15:
             explanation += " The chart shows the 15 largest groups."

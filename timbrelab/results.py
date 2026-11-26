@@ -9,6 +9,7 @@ import joblib
 import numpy as np
 import pandas as pd
 import streamlit as st
+from timbrelab.i18n import formatter, t
 
 from timbrelab.charts import figure_png, plt, result_chart
 from timbrelab.contracts import MODELS
@@ -50,18 +51,18 @@ def show_results(result):
     section_heading("04 / RESULTS", "Let the data speak.",
                     "The scores, the patterns, and the details behind your session.")
     if result is None:
-        st.info("Your results will appear here after you run a session in Configure. "
-                "You can open a sample session from Import.")
+        st.info(t("Your results will appear here after you run a session in Configure. "
+                "You can open a sample session from Import."))
         return None
     metadata, predictions = result["metadata"], result["predictions"]
     task = metadata["task"]
     if metadata.get("sample_preview"):
-        st.info("Sample session · These example predictions are illustrative and separate from your imported data.")
+        st.info(t("Sample session · These example predictions are illustrative and separate from your imported data."))
     else:
         model = next((label for label, name in MODELS[task].items() if name == metadata["model_name"]),
                      metadata["model_name"])
-        st.success(f"{task.title()} session complete · {model}")
-        st.caption(metadata.get("input", {}).get("dataset_name", "Current dataset"))
+        st.success(t("{task} session complete · {model}").format(task=t(task.title()), model=t(model)))
+        st.caption(t(metadata.get("input", {}).get("dataset_name", "Current dataset")))
     metrics = list(result["metrics"].items())
     if metrics:
         for offset in range(0, len(metrics), 3):
@@ -71,7 +72,7 @@ def show_results(result):
                     display = f"{value:.1%}" if key == "accuracy" else f"{value:.3g}"
                 else:
                     display = "—" if value is None else str(value)
-                column.metric(label, display, help=meaning)
+                column.metric(t(label), display, help=t(meaning))
     figure, explanation = result_chart(task, predictions)
     chart = None
     if figure is not None:
@@ -80,18 +81,18 @@ def show_results(result):
         finally:
             plt.close(figure)
         st.image(chart, width="stretch")
-    st.caption(explanation)
-    with st.expander("Model and run details"):
+    st.caption(t(explanation))
+    with st.expander(t("Model and run details")):
         st.json(json_text(metadata))
-    st.markdown("**Cluster assignments**" if task == "clustering" else "**Row-by-row predictions**")
-    st.caption(f"{len(predictions):,} rows · The CSV contains the full result.")
+    st.markdown(t("**Cluster assignments**" if task == "clustering" else "**Row-by-row predictions**"))
+    st.caption(t("{count} rows · The CSV contains the full result.").format(count=f"{len(predictions):,}"))
     st.dataframe(predictions.head(200), hide_index=True, width="stretch", column_config={
-        "row_id": "Row ID", "actual": "Actual", "predicted": "Predicted", "cluster": "Cluster",
+        "row_id": t("Row ID"), "actual": t("Actual"), "predicted": t("Predicted"), "cluster": t("Cluster"),
     })
     prefix = "timbrelab_sample" if metadata.get("sample_preview") else "timbrelab"
-    st.download_button("Download predictions · CSV", csv_bytes(predictions),
+    st.download_button(t("Download predictions · CSV"), csv_bytes(predictions),
                        f"{prefix}_predictions.csv", "text/csv", on_click="ignore")
-    st.button("Open Export", on_click=lambda: st.session_state.update(studio_stage="Export"),
+    st.button(t("Open Export"), on_click=lambda: st.session_state.update(studio_stage=t("Export")),
               icon=":material/arrow_forward:")
     return chart
 
@@ -145,17 +146,17 @@ def show_exports(result, chart, configuration):
     section_heading("05 / EXPORT", "Take your discoveries with you.",
                     "Save the story of your session, ready for your next idea.")
     if result is None:
-        st.info("Run an analysis or preview the sample session to unlock a result pack.")
+        st.info(t("Run an analysis or preview the sample session to unlock a result pack."))
     else:
         preview = result["metadata"].get("sample_preview", False)
         archive, files, model_error = make_export_bundle(result, chart)
         prefix = "timbrelab_sample_session" if preview else "timbrelab_session"
         with st.container(border=True):
-            st.markdown("**Sample session pack**" if preview else "**Complete session pack**")
-            st.caption("One ZIP with a Start Here guide, predictions, scores, session details and any available chart or fitted model.")
-            st.download_button("Download session pack · ZIP", archive, f"{prefix}.zip", "application/zip",
+            st.markdown(t("**Sample session pack**" if preview else "**Complete session pack**"))
+            st.caption(t("One ZIP with a Start Here guide, predictions, scores, session details and any available chart or fitted model."))
+            st.download_button(t("Download session pack · ZIP"), archive, f"{prefix}.zip", "application/zip",
                                type="primary", icon=":material/download:", on_click="ignore")
-        st.markdown("**Download individual files**")
+        st.markdown(t("**Download individual files**"))
         options = [
             ("02-predictions.csv", "Predictions", "Open the rows in Excel or another spreadsheet.", "text/csv"),
             ("03-metrics.csv", "Scores", "Keep the evaluation numbers for your report.", "text/csv"),
@@ -167,14 +168,14 @@ def show_exports(result, chart, configuration):
         for offset in range(0, len(available), 3):
             for column, (name, label, description, mime) in zip(st.columns(3), available[offset:offset + 3]):
                 with column, st.container(border=True):
-                    st.markdown(f"**{label}**")
-                    st.caption(description)
-                    st.download_button(f"Get {name.rsplit('.', 1)[-1].upper()}", files[name],
+                    st.markdown(t(f"**{label}**"))
+                    st.caption(t(description))
+                    st.download_button(t("Get {format}").format(format=name.rsplit('.', 1)[-1].upper()), files[name],
                                        f"{prefix}_{name[3:]}", mime, key=f"export_{name}", on_click="ignore")
         if model_error:
-            st.warning("This fitted model could not be saved. You can still download the results and scores.")
+            st.warning(t("This fitted model could not be saved. You can still download the results and scores."))
     if configuration:
-        with st.expander("Current analysis setup"):
-            st.caption("Save your current choices, including the target and predictors, before running an analysis.")
-            st.download_button("Download analysis configuration · JSON", json_text(configuration),
+        with st.expander(t("Current analysis setup")):
+            st.caption(t("Save your current choices, including the target and predictors, before running an analysis."))
+            st.download_button(t("Download analysis configuration · JSON"), json_text(configuration),
                                "timbrelab_configuration.json", "application/json", on_click="ignore")
