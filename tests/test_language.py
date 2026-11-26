@@ -14,7 +14,7 @@ def test_language_switch_preserves_analysis():
     model.set_value("Random Forest").run()
     app.button(key="language_switch").click().run()
     assert not app.exception
-    assert [tab.label for tab in app.tabs] == ["Importer", "Explorer", "Configurer", "Résultats", "Exporter"]
+    assert [tab.label for tab in app.tabs] == ["Importer", "Explorer", "Configurer", "Résultats", "Exporter", "Guide"]
     assert next(widget for widget in app.selectbox if widget.label == "Modèle").value == "Random Forest"
     next(button for button in app.button if button.label == "Lancer l’analyse").click().run()
     assert not app.exception
