@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 MAX_BYTES = 20 * 1024 * 1024
+MAX_CATEGORIES = 30
 
 
 def read_csv_bytes(content, separator="Auto", encoding="utf-8-sig"):
@@ -72,10 +73,44 @@ def feature_exclusions(table, target, identifiers):
         elif column in identifiers:
             reasons[column] = "Identifier: excluded from predictors"
         elif column not in numeric:
-            reasons[column] = "Non-numeric: encoding is outside this first version"
+            if table[column].isna().all():
+                reasons[column] = "No values"
+            elif table[column].nunique(dropna=True) > MAX_CATEGORIES:
+                reasons[column] = "Text with too many distinct values to encode"
         elif table[column].replace([np.inf, -np.inf], np.nan).isna().all():
             reasons[column] = "No finite numeric values"
     return reasons
+
+
+def categorical_columns(table, columns):
+    """Text/boolean columns among `columns`; they are one-hot encoded by the trainer."""
+    numeric = set(numeric_columns(table))
+    return [c for c in columns if c not in numeric]
+
+
+def clean_table(table, drop_duplicates=False, missing="keep", drop_columns=()):
+    """Apply table-level cleaning and return (cleaned table, list of report lines).
+
+    missing: "keep" (the model pipeline imputes them, fitted on training rows only),
+    "drop_rows" (remove rows with any missing value among the kept columns).
+    """
+    if missing not in ("keep", "drop_rows"):
+        raise ValueError("Unknown missing-value option.")
+    cleaned = table.drop(columns=[c for c in drop_columns if c in table.columns])
+    report = []
+    if drop_columns:
+        report.append(f"Removed {len(drop_columns)} column(s): {', '.join(drop_columns)}.")
+    if drop_duplicates:
+        before = len(cleaned)
+        cleaned = cleaned.drop_duplicates()
+        report.append(f"Removed {before - len(cleaned)} duplicate row(s).")
+    if missing == "drop_rows":
+        before = len(cleaned)
+        cleaned = cleaned.replace([np.inf, -np.inf], np.nan).dropna()
+        report.append(f"Removed {before - len(cleaned)} row(s) containing missing values.")
+    if cleaned.empty:
+        raise ValueError("Cleaning removed every row. Keep missing values for imputation instead.")
+    return cleaned.reset_index(drop=True), report
 
 
 def validate_selection(table, task, target, features, model_name, identifiers, group_column=None, k=3):
@@ -123,7 +158,8 @@ def validate_selection(table, task, target, features, model_name, identifiers, g
         if not 2 <= k < len(table):
             errors.append("Choose at least two clusters and fewer clusters than data rows.")
     if features:
-        values = table[features].to_numpy(dtype=float)
+        numeric = [f for f in features if f in numeric_columns(table)]
+        values = table[numeric].to_numpy(dtype=float)
         if np.isinf(values).any():
             errors.append("A selected predictor contains infinity. Replace it with a finite value or a missing cell.")
         if table[features].isna().any().any():

@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import pandas as pd
 import streamlit as st
+from timbrelab.i18n import formatter, t
 
 import audio
 from timbrelab.contracts import AUDIO_FEATURES, AUDIO_FEATURE_VERSION
@@ -72,10 +73,10 @@ def predict_audio(result, row):
 def show_wav_upload(result):
     """Keep single-WAV extraction and prediction within the existing Results screen."""
     with st.container(border=True):
-        st.markdown("**Listen, measure, predict**")
-        st.caption("Upload one WAV: mono at 22,050 Hz, up to the first 30 seconds, at least 1 second. "
-                   "The same extractor prepares training features and your new clip.")
-        uploaded = st.file_uploader("Choose a WAV file", type=["wav"], key="wav_upload")
+        st.markdown(t("**Listen, measure, predict**"))
+        st.caption(t("Upload one WAV: mono at 22,050 Hz, up to the first 30 seconds, at least 1 second. "
+                   "The same extractor prepares training features and your new clip."))
+        uploaded = st.file_uploader(t("Choose a WAV file"), type=["wav"], key="wav_upload")
         content = uploaded.getvalue() if uploaded else None
         fingerprint = sha256(content).hexdigest() if content else None
         if st.session_state.get("wav_fingerprint") != fingerprint:
@@ -83,37 +84,37 @@ def show_wav_upload(result):
             st.session_state["wav_fingerprint"] = fingerprint
         if uploaded:
             st.audio(content, format="audio/wav")
-        if st.button("Extract WAV features", disabled=not bool(content)):
+        if st.button(t("Extract WAV features"), disabled=not bool(content)):
             st.session_state.pop("wav_features", None)
             try:
-                with st.spinner("Measuring the audio… The first run can take longer."):
+                with st.spinner(t("Measuring the audio… The first run can take longer.")):
                     st.session_state["wav_features"] = extract_upload(content, uploaded.name)
             except (ValueError, NotImplementedError) as exc:
-                st.error(str(exc))
+                st.error(t(str(exc)))
             except ImportError:
-                st.error("Audio dependencies are missing. Install requirements.txt and restart the app.")
+                st.error(t("Audio dependencies are missing. Install requirements.txt and restart the app."))
             except Exception:
-                st.error("This WAV could not be analysed. Try another readable WAV file.")
+                st.error(t("This WAV could not be analysed. Try another readable WAV file."))
         row = st.session_state.get("wav_features")
         if row is not None:
             st.dataframe(row.T.rename(columns={0: "Value"}), width="stretch")
-            st.caption(f"{AUDIO_FEATURE_VERSION} · 16 ordered predictors. A missing tempo is handled by the fitted pipeline.")
-            st.download_button("Download WAV features · CSV", row.to_csv(index=False).encode("utf-8-sig"),
+            st.caption(t(f"{AUDIO_FEATURE_VERSION} · 16 ordered predictors. A missing tempo is handled by the fitted pipeline."))
+            st.download_button(t("Download WAV features · CSV"), row.to_csv(index=False).encode("utf-8-sig"),
                                "timbrelab_wav_features.csv", "text/csv", on_click="ignore")
         try:
             validate_audio_model(result)
             compatible = True
         except ValueError as exc:
             compatible = False
-            st.info(str(exc))
-        if st.button("Predict WAV genre", disabled=not compatible or row is None):
+            st.info(t(str(exc)))
+        if st.button(t("Predict WAV genre"), disabled=not compatible or row is None):
             try:
                 genre = predict_audio(result, row)
-                st.success(f"Predicted genre: {genre}")
+                st.success(t("Predicted genre: {genre}").format(genre=genre))
                 output = row.copy()
                 output.insert(0, "predicted", genre)
                 output.insert(0, "clip_id", uploaded.name)
-                st.download_button("Download WAV prediction · CSV", output.to_csv(index=False).encode("utf-8-sig"),
+                st.download_button(t("Download WAV prediction · CSV"), output.to_csv(index=False).encode("utf-8-sig"),
                                    "timbrelab_wav_prediction.csv", "text/csv", on_click="ignore")
             except Exception:
-                st.error("The fitted model could not predict this WAV. Check its preprocessing and feature metadata.")
+                st.error(t("The fitted model could not predict this WAV. Check its preprocessing and feature metadata."))
