@@ -34,6 +34,43 @@ brief to the application is in [`docs/guide-utilisateur.md`](docs/guide-utilisat
 **Preview sample results** opens a separate walkthrough with illustrative predictions.
 Its exports are labelled as a sample session. For real results, run a model from Configure. Single-WAV extraction uses Charaf's extractor.
 
+## Audio evaluation in brief (English summary)
+
+The full audio report is in French: [`docs/audio-journey.md`](docs/audio-journey.md).
+
+- **From WAV to features.** One extractor serves both the GTZAN corpus and WAV files
+  uploaded in the app. It converts to mono, resamples to 22,050 Hz, analyses up to 30 seconds
+  (2,048-sample window, 512-sample hop) and returns 16 features: estimated tempo (BPM), mean
+  RMS energy, mean spectral centroid (Hz) and the means of 13 MFCCs.
+- **Dataset.** GTZAN gave 999 usable clips in 10 genres out of 1,000 files (one jazz file is
+  unreadable). The audit found 14 exact duplicate pairs. Each pair shares one `recording_id`,
+  so both copies always land on the same side of the split.
+- **Evaluation.** The split is stratified and grouped by recording: 797 training clips and 200
+  test clips. The two identical clips labelled both rock and metal are excluded. Preprocessing
+  is learnt from the training clips only.
+
+| Model | Test accuracy | Macro F1 |
+|---|---:|---:|
+| Majority-class baseline | 10.0 % | 0.018 |
+| Logistic regression | 57.0 % | 0.559 |
+| Decision tree | 37.5 % | 0.370 |
+| Gaussian Naive Bayes | 42.0 % | 0.378 |
+| SVM | 67.0 % | 0.669 |
+| KNN | 58.0 % | 0.579 |
+| Neural network (MLP) | 61.5 % | 0.602 |
+| Random Forest (300 trees) | 64.0 % | 0.633 |
+
+- **Model choice.** SVM scores best on the test set. Five-fold cross-validation on the
+  training clips only ranks Random Forest first (61.0 % ± 2.7). Choosing on validation and
+  confirming once on the test set keeps the test score honest. The MLP stops at its iteration
+  limit without converging, and the app reports this.
+- **Errors.** Random Forest predicts jazz for 6 of the 20 country test clips. Features averaged
+  over a clip summarise its energy and spectrum, but lose how they change over time.
+- **Out-of-corpus demo.** A Chopin Nocturne (No. 20) WAV, uploaded in the app, is predicted as
+  classical. The model reloaded from the export reproduces the prediction.
+- **Limitations.** The audit covers exact duplicates only. Near-duplicates and shared artists
+  are not yet checked.
+
 ## Setup on Windows
 
 Use Python 3.12 or newer. The integrated app was tested on Windows with Python 3.12.
