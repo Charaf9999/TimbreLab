@@ -52,7 +52,7 @@ class RealDatasetTests(unittest.TestCase):
     def test_real_analysis_workflows(self):
         app = self.make_app()
         self.assertEqual(self.select(app, "Target column").value, "genre")
-        self.assertEqual(next(e for e in app.multiselect if e.label == "Numeric predictors").value, list(AUDIO_FEATURES))
+        self.assertEqual(next(e for e in app.multiselect if e.label == "Predictors").value, list(AUDIO_FEATURES))
         self.assertEqual(self.select(app, "Keep rows from the same recording/group together").value, "recording_id")
         self.select(app, "Model").set_value("Random Forest").run()
         next(b for b in app.button if b.label == "Run analysis").click().run()
@@ -74,7 +74,7 @@ class RealDatasetTests(unittest.TestCase):
         table = read_csv_bytes(CSV.read_bytes())
         shuffled = table.loc[:, list(reversed(table.columns))].to_csv(index=False).encode()
         app = self.make_app(shuffled)
-        self.assertEqual(next(e for e in app.multiselect if e.label == "Numeric predictors").value, list(AUDIO_FEATURES))
+        self.assertEqual(next(e for e in app.multiselect if e.label == "Predictors").value, list(AUDIO_FEATURES))
 
     def test_upload_replacement_clears_old_training_result(self):
         app = self.make_app()

@@ -25,13 +25,13 @@ python -m pip install pandas numpy scikit-learn pytest
 python -m pytest tests/test_supervised.py -q
 ```
 
-## Essai avec le CSV GTZAN reçu par le groupe
+## Essai avec le CSV GTZAN fourni dans le dépôt
 
-Dézipper `TimbreLab-dataset-handoff.zip` localement dans `data/processed/`.
-Cette destination est ignorée par `.gitignore`. Le CSV réel ne doit pas partir sur Git.
+Utiliser la table de caractéristiques fournie dans `data/examples/`.
+Les fichiers WAV bruts et les résultats générés restent en dehors du dépôt.
 
 ```powershell
-python -m scripts.demo_basma data/processed/gtzan_features.csv
+python -m scripts.demo_basma data/examples/gtzan_features.csv --gtzan
 ```
 
 ## Essai avec le CSV de régression déjà disponible dans le dépôt
@@ -75,8 +75,8 @@ print(result["predictions"].head())
   : ne pas sélectionner le meilleur modèle sur le test et ensuite annoncer le même score
   comme estimation finale non biaisée. Prévoir un jeu de validation ou une CV sur train.
 - Le schéma audio `audio_v1` comprend exactement les 16 colonnes convenues.
-- `random_forest` possède une implémentation provisoire sklearn. Charaf peut brancher
-  son implémentation en appelant `register_classifier("random_forest", sa_factory)`.
+- `random_forest` utilise la configuration scikit-learn de Charaf dans `audio/random_forest.py`.
+  Pour GTZAN, `--gtzan` applique le même découpage par enregistrement que l'application.
 - L'audit GTZAN décrit des doublons exacts regroupés par `recording_id` ; il signale que
   les doublons approchants / artistes répétés demandent encore vérification.
 

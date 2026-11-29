@@ -26,7 +26,7 @@ class TestPipeline:
         return np.repeat("jazz", len(table))
 
 
-def fixture_result(table, task, target, features, model_name, group_column=None):
+def fixture_result(table, task, target, features, model_name, group_column=None, **options):
     actual = ["jazz", "jazz"] if task == "classification" else table[target].iloc[:2].tolist()
     predicted = ["jazz", "rock"] if task == "classification" else [value + 1 for value in actual]
     return {
@@ -133,7 +133,7 @@ class AppTests(unittest.TestCase):
         app = self.make_app()
         self.assertEqual(list(app.exception), [])
         self.assertEqual(self.select(app, "Target column").value, "genre")
-        features = next(e for e in app.multiselect if e.label == "Numeric predictors")
+        features = next(e for e in app.multiselect if e.label == "Predictors")
         self.assertEqual(features.value, list(AUDIO_FEATURES))
         self.assertFalse(next(b for b in app.button if b.label == "Run analysis").disabled)
         next(b for b in app.button if b.label == "Run analysis").click().run()
@@ -143,7 +143,9 @@ class AppTests(unittest.TestCase):
     def test_music_data_sources_and_classifiers(self):
         app = self.make_app()
         self.assertEqual(list(app.exception), [])
-        self.assertEqual(app.radio(key="data_source").options, ["Music genres", "Import a CSV"])
+        self.assertEqual(app.radio(key="data_source").options,
+                         ["Built-in example", "Import a CSV", "Link or platform", "Create a table"])
+        self.assertEqual(app.selectbox(key="example_choice").value, "Music genres")
         self.assertEqual(self.select(app, "Target column").value, "genre")
         self.assertEqual(self.select(app, "Model").options, [
             "Logistic regression", "Decision tree", "Gaussian Naive Bayes", "Support vector machine",
@@ -166,19 +168,19 @@ class AppTests(unittest.TestCase):
         self.assertEqual(self.select(app, "Model").options, [
             "Simple linear regression", "Multiple linear regression", "Polynomial regression",
         ])
-        features = next(e for e in app.multiselect if e.label == "Numeric predictors")
+        features = next(e for e in app.multiselect if e.label == "Predictors")
         self.assertEqual(features.value, ["rms_mean"])
         for excluded in ["tempo_bpm", "genre", "clip_id", "recording_id"]:
             self.assertNotIn(excluded, features.options)
         self.select(app, "Model").set_value("Multiple linear regression").run()
-        self.assertEqual(next(e for e in app.multiselect if e.label == "Numeric predictors").value,
+        self.assertEqual(next(e for e in app.multiselect if e.label == "Predictors").value,
                          list(AUDIO_FEATURES[1:]))
         self.assertEqual(self.select(app, "Keep rows from the same recording/group together").value, "recording_id")
         next(e for e in app.radio if e.label == "Task").set_value("Clustering").run()
         self.assertEqual(list(app.exception), [])
         self.assertEqual(self.select(app, "Model").value, "K-means")
         self.assertEqual(self.select(app, "Known label to exclude (optional)").value, "genre")
-        self.assertEqual(next(e for e in app.multiselect if e.label == "Numeric predictors").value, list(AUDIO_FEATURES))
+        self.assertEqual(next(e for e in app.multiselect if e.label == "Predictors").value, list(AUDIO_FEATURES))
 
     def test_music_regression_backend_export_and_target_change(self):
         app = self.make_app()
@@ -198,7 +200,7 @@ class AppTests(unittest.TestCase):
         self.select(app, "Target column").set_value("centroid_hz_mean").run()
         self.assertEqual(list(app.exception), [])
         self.assertNotIn("result", app.session_state)
-        self.assertNotIn("centroid_hz_mean", next(e for e in app.multiselect if e.label == "Numeric predictors").options)
+        self.assertNotIn("centroid_hz_mean", next(e for e in app.multiselect if e.label == "Predictors").options)
 
     def test_regression_requires_a_numeric_audio_target(self):
         table = pd.DataFrame({"clip_id": [1, 2, 3, 4], "genre": [0, 0, 1, 1]})
