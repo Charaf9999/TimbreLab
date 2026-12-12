@@ -10,21 +10,26 @@ from matplotlib.colors import LinearSegmentedColormap
 import numpy as np
 import pandas as pd
 
-ACCENT = "#bdcfa7"
-GOLD = "#ebc183"
-SURFACE = "#141c18"
-HEATMAP = LinearSegmentedColormap.from_list("timbrelab", ["#202c23", "#718e65", "#edc58e"])
+# Console palette: grey marks, one orange highlight, ink text on a light panel.
+ACCENT = "#6b6a64"
+HIGHLIGHT = "#ff5a1f"
+SURFACE = "#f5f4f0"
+INK = "#1c1c1b"
+MUTED = "#5f5e59"
+HEATMAP = LinearSegmentedColormap.from_list("timbrelab", [SURFACE, "#a9a69e", INK])
+DIVERGING = LinearSegmentedColormap.from_list("timbrelab-diverging", [HIGHLIGHT, SURFACE, INK])
 
 
 def studio_axes():
     fig, ax = plt.subplots(figsize=(7.5, 3.5), layout="constrained", facecolor=SURFACE)
     ax.set_facecolor(SURFACE)
-    ax.tick_params(colors="#c7d1bf")
-    ax.xaxis.label.set_color("#c7d1bf")
-    ax.yaxis.label.set_color("#c7d1bf")
-    ax.title.set_color("#f4efe5")
-    for spine in ax.spines.values():
-        spine.set_visible(False)
+    ax.tick_params(colors=MUTED)
+    ax.xaxis.label.set_color(MUTED)
+    ax.yaxis.label.set_color(MUTED)
+    ax.title.set_color(INK)
+    for side, spine in ax.spines.items():
+        spine.set_visible(side in ("left", "bottom"))
+        spine.set_color("#b9b6ae")
     return fig, ax
 
 
@@ -32,7 +37,7 @@ def exploration_chart(table, column):
     fig, ax = studio_axes()
     values = table[column].dropna()
     if values.empty:
-        ax.text(0.5, 0.5, t("No values to display"), ha="center", color="#f4efe5", transform=ax.transAxes)
+        ax.text(0.5, 0.5, t("No values to display"), ha="center", color=INK, transform=ax.transAxes)
     elif values.dtype.kind in "iuf":
         values = values[np.isfinite(values)]
         ax.hist(values, bins=min(20, max(1, values.nunique())), color=ACCENT, edgecolor=SURFACE)
@@ -44,7 +49,7 @@ def exploration_chart(table, column):
         ax.set_xlabel(t("Rows"))
     if values.dtype.kind in "iuf":
         ax.set_xlabel(column)
-    ax.set_title(t(f"{column} · distribution"), loc="left", pad=12, color="#f4efe5")
+    ax.set_title(t(f"{column} · distribution"), loc="left", pad=12, color=INK)
     return fig
 
 
@@ -64,13 +69,13 @@ def result_chart(task, predictions):
             ax.set_xticks(range(len(labels)), labels, rotation=30, ha="right")
             ax.set_yticks(range(len(labels)), labels)
             for row, col in np.ndindex(values.shape):
-                color = "#172019" if values[row, col] > values.max() * .57 else "#f4efe5"
+                color = SURFACE if values[row, col] > values.max() * .57 else INK
                 ax.text(col, row, str(values[row, col]), ha="center", va="center", color=color)
             ax.set(xlabel=t("Predicted label"), ylabel=t("Actual label"), title=t("Where the labels matched"))
             explanation = "Read across an actual label to see what the model predicted. The diagonal shows correct predictions."
         else:
             correct = int((actual == predicted).sum())
-            ax.barh(["Matched", "Different"], [correct, len(actual) - correct], color=[GOLD, ACCENT])
+            ax.barh(["Matched", "Different"], [correct, len(actual) - correct], color=[HIGHLIGHT, ACCENT])
             ax.set(xlabel=t("Rows"), title=t("Label matches across all classes"))
             explanation = "This summary combines all classes. See the prediction table for individual labels."
     elif task == "regression":
@@ -82,10 +87,10 @@ def result_chart(task, predictions):
             return None, "The chart needs at least one row with two finite numeric values."
         actual, predicted = actual[finite], predicted[finite]
         low, high = min(actual.min(), predicted.min()), max(actual.max(), predicted.max())
-        ax.plot([low, high], [low, high], color=GOLD, linestyle="--")
+        ax.plot([low, high], [low, high], color=HIGHLIGHT, linestyle="--")
         ax.scatter(actual, predicted, color=ACCENT, alpha=.75, s=23)
         ax.set(xlabel=t("Actual value"), ylabel=t("Predicted value"), title=t("Actual vs. predicted"))
-        explanation = "Points closer to the gold line are closer to the actual values."
+        explanation = "Points closer to the orange line are closer to the actual values."
     else:
         counts = predictions["cluster"].astype("string").fillna("(missing)").value_counts()
         shown = counts.head(15).iloc[::-1]

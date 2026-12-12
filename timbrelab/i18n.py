@@ -116,7 +116,7 @@ FR = {
     "Reuse the trained pipeline in Python.": "Réutilisez le pipeline entraîné en Python.",
     "Save your current choices, including the target and predictors, before running an analysis.": "Enregistrez vos choix, dont la cible et les variables, avant de lancer l’analyse.",
     "Read across an actual label to see what the model predicted. The diagonal shows correct predictions.": "Chaque ligne indique les prédictions pour un genre réel. La diagonale montre les prédictions correctes.",
-    "Points closer to the gold line are closer to the actual values.": "Les points proches de la ligne dorée correspondent aux prédictions les plus proches des valeurs réelles.",
+    "Points closer to the orange line are closer to the actual values.": "Les points proches de la ligne orange correspondent aux prédictions les plus proches des valeurs réelles.",
     "The bars show how many rows landed in each group.": "Les barres indiquent le nombre de lignes dans chaque groupe.",
     "Predicted label": "Étiquette prédite", "Actual label": "Étiquette réelle", "Where the labels matched": "Matrice de confusion",
     "Actual value": "Valeur réelle", "Predicted value": "Valeur prédite", "Actual vs. predicted": "Valeurs réelles et prédites",
@@ -272,14 +272,6 @@ def translated_html(html):
         return html
     replacements = {
         "MUSIC FEATURE STUDIO": "STUDIO D’ANALYSE MUSICALE",
-        "MADE FOR CURIOUS EARS": "POUR LES OREILLES CURIEUSES",
-        "Welcome to TimbreLab": "Bienvenue dans TimbreLab",
-        "Find the patterns<br>in your <em>sound.</em>": "Découvrez les motifs<br>de votre <em>musique.</em>",
-        "A space to explore music, uncover its character,": "Un espace pour explorer la musique, découvrir son caractère",
-        "and turn audio features into discoveries.": "et transformer ses caractéristiques en découvertes.",
-        "Classify genres": "Classer les genres", "Predict tempo": "Prédire le tempo",
-        "Discover patterns": "Découvrir les tendances", "A different way to listen.": "Une autre façon d’écouter.",
-        "For the art of understanding sound.": "Pour comprendre l’art du son.",
         "YOUR COLLECTION": "VOTRE COLLECTION", "TAKE IT FOR A SPIN": "ESSAYEZ LE STUDIO",
     }
     for english, french in replacements.items():
