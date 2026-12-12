@@ -243,6 +243,14 @@ FR.update({
 })
 
 
+FR.update({
+    "Import a table, explore it, train a model and export the evidence. Built around music features, open to any dataset.":
+        "Importez une table, explorez-la, entraînez un modèle et exportez les preuves. Pensé pour la musique, ouvert à tout jeu de données.",
+    "Classify": "Classer", "Regress": "Régresser", "Cluster": "Regrouper",
+    "SOURCE": "SOURCE", "ROWS": "LIGNES", "MODEL": "MODÈLE", "SCORE": "SCORE", "No dataset": "Aucun jeu de données",
+})
+
+
 def t(text, language=None):
     """Translate presentation text using this browser session's language."""
     if not isinstance(text, str) or (language or st.session_state.get("language", "en")) != "fr":
