@@ -22,7 +22,7 @@ from timbrelab.data import (
 )
 from timbrelab.guide import show_guide
 from timbrelab.results import csv_bytes, sample_session, show_comparison, show_exports, show_results
-from timbrelab.studio import render_studio_header, section_heading, show_footer
+from timbrelab.studio import render_studio_header, section_heading, show_footer, show_status
 
 ROOT = Path(__file__).resolve().parent
 SYNTHETIC = "Music genres"
@@ -59,8 +59,8 @@ def preview_sample():
 
 
 def show_header():
-    """Display the console header strip with the language key."""
-    render_studio_header()
+    """Display the console header and return the slot for the live status display."""
+    return render_studio_header()
 
 
 def select_imported_file():
@@ -266,7 +266,7 @@ def comparable_models(task, features, table):
 def main():
     """Build the music workspace and hand validated inputs to the backends."""
     st.set_page_config(page_title="TimbreLab Studio", page_icon="🎛️", layout="wide")
-    show_header()
+    status = show_header()
     next_stage = st.session_state.pop("next_stage", None)
     if next_stage:
         go_to(next_stage)
@@ -288,6 +288,7 @@ def main():
             st.info(t("Import a dataset first to see its rows and charts."))
         with configure:
             st.info(t("Import a dataset first to choose an analysis."))
+        show_status(status)
         show_session(results, exports, None, None)
         return
     raw, content, filename, source = dataset["table"], dataset["content"], dataset["filename"], dataset["source"]
@@ -544,6 +545,7 @@ def main():
     comparison = st.session_state.get("comparison")
     if comparison and comparison.get("fingerprint") != comparison_fp:
         comparison = None
+    show_status(status, filename, table, st.session_state.get("result"))
     show_session(results, exports, configuration, table, comparison)
 
 
