@@ -2,11 +2,11 @@
 toolbarMode = "minimal"
 
 [theme]
-base = "dark"
-primaryColor = "#EBC183"
-backgroundColor = "#0D1210"
-secondaryBackgroundColor = "#1B241E"
-textColor = "#F4EFE5"
+base = "light"
+primaryColor = "#FF5A1F"
+backgroundColor = "#D8D6D0"
+secondaryBackgroundColor = "#ECEBE6"
+textColor = "#1C1C1B"
 font = "sans serif"
 
 [server]

@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import streamlit as st
-from timbrelab.i18n import formatter, t, toggle_language, translated_html
+from timbrelab.i18n import formatter, t, translated_html
 
 import analysis
 import models
@@ -59,7 +59,7 @@ def preview_sample():
 
 
 def show_header():
-    """Display the illustrated studio header with automatic ambient motion."""
+    """Display the console header strip with the language key."""
     render_studio_header()
 
 
@@ -266,8 +266,6 @@ def comparable_models(task, features, table):
 def main():
     """Build the music workspace and hand validated inputs to the backends."""
     st.set_page_config(page_title="TimbreLab Studio", page_icon="🎛️", layout="wide")
-    st.button("Français" if st.session_state.get("language", "en") == "en" else "English",
-              key="language_switch", on_click=toggle_language, icon=":material/translate:")
     show_header()
     next_stage = st.session_state.pop("next_stage", None)
     if next_stage:
