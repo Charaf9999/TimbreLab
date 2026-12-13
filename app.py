@@ -221,7 +221,8 @@ def show_relationships(table, dataset_key, label_hint):
         default = categories.index(label_hint) + 1 if label_hint in categories else 0
         color = color_col.selectbox(t("Colour by"), ["(None)", *categories], index=default,
                                     key=f"scatter_color_{dataset_key}", format_func=formatter())
-        columns = [x, y] + ([color] if color != "(None)" and color not in (x, y) else [])
+        # dict.fromkeys drops repeats: the same column on both axes must not duplicate it.
+        columns = list(dict.fromkeys([x, y] + ([color] if color != "(None)" else [])))
         st.scatter_chart(table[columns].dropna(), x=x, y=y, color=None if color == "(None)" else color,
                          alt=t("Scatter plot of {y} against {x}").format(x=x, y=y))
 
