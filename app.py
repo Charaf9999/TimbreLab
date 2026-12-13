@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import streamlit as st
-from timbrelab.i18n import formatter, t, toggle_language, translated_html
+from timbrelab.i18n import formatter, t, translated_html
 
 import analysis
 import models
@@ -22,7 +22,7 @@ from timbrelab.data import (
 )
 from timbrelab.guide import show_guide
 from timbrelab.results import csv_bytes, sample_session, show_comparison, show_exports, show_results
-from timbrelab.studio import render_studio_header, section_heading, show_footer
+from timbrelab.studio import render_studio_header, section_heading, show_footer, show_status
 
 ROOT = Path(__file__).resolve().parent
 SYNTHETIC = "Music genres"
@@ -59,8 +59,8 @@ def preview_sample():
 
 
 def show_header():
-    """Display the illustrated studio header with automatic ambient motion."""
-    render_studio_header()
+    """Display the console header and return the slot for the live status display."""
+    return render_studio_header()
 
 
 def select_imported_file():
@@ -221,7 +221,8 @@ def show_relationships(table, dataset_key, label_hint):
         default = categories.index(label_hint) + 1 if label_hint in categories else 0
         color = color_col.selectbox(t("Colour by"), ["(None)", *categories], index=default,
                                     key=f"scatter_color_{dataset_key}", format_func=formatter())
-        columns = [x, y] + ([color] if color != "(None)" and color not in (x, y) else [])
+        # dict.fromkeys drops repeats: the same column on both axes must not duplicate it.
+        columns = list(dict.fromkeys([x, y] + ([color] if color != "(None)" else [])))
         st.scatter_chart(table[columns].dropna(), x=x, y=y, color=None if color == "(None)" else color,
                          alt=t("Scatter plot of {y} against {x}").format(x=x, y=y))
 
@@ -266,9 +267,7 @@ def comparable_models(task, features, table):
 def main():
     """Build the music workspace and hand validated inputs to the backends."""
     st.set_page_config(page_title="TimbreLab Studio", page_icon="🎛️", layout="wide")
-    st.button("Français" if st.session_state.get("language", "en") == "en" else "English",
-              key="language_switch", on_click=toggle_language, icon=":material/translate:")
-    show_header()
+    status = show_header()
     next_stage = st.session_state.pop("next_stage", None)
     if next_stage:
         go_to(next_stage)
@@ -290,6 +289,7 @@ def main():
             st.info(t("Import a dataset first to see its rows and charts."))
         with configure:
             st.info(t("Import a dataset first to choose an analysis."))
+        show_status(status)
         show_session(results, exports, None, None)
         return
     raw, content, filename, source = dataset["table"], dataset["content"], dataset["filename"], dataset["source"]
@@ -546,6 +546,7 @@ def main():
     comparison = st.session_state.get("comparison")
     if comparison and comparison.get("fingerprint") != comparison_fp:
         comparison = None
+    show_status(status, filename, table, st.session_state.get("result"))
     show_session(results, exports, configuration, table, comparison)
 
 

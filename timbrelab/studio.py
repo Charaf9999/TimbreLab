@@ -1,55 +1,77 @@
-"""The studio's artwork, decorative motion and shared visual headings."""
+"""The studio's console header, live status display, section headings and footer."""
 
 from base64 import b64encode
 from html import escape
 from pathlib import Path
 
 import streamlit as st
-from timbrelab.i18n import t, translated_html
+from timbrelab.contracts import MODELS
+from timbrelab.i18n import t, toggle_language, translated_html
 
 ROOT = Path(__file__).resolve().parents[1]
-ARTWORK = ROOT / "assets" / "studio-atmosphere.png"
 
+# Five level bars in a dark key; the middle one is the studio's orange.
+LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="6" fill="#1c1c1b"/>
+  <rect x="5" y="15" width="3" height="10" rx="1" fill="#f5f4f0"/>
+  <rect x="10" y="11" width="3" height="14" rx="1" fill="#f5f4f0"/>
+  <rect x="15" y="6" width="3" height="19" rx="1" fill="#ff5a1f"/>
+  <rect x="20" y="10" width="3" height="15" rx="1" fill="#f5f4f0"/>
+  <rect x="25" y="16" width="3" height="9" rx="1" fill="#f5f4f0"/>
+</svg>"""
+# st.html sanitises inline SVG away, so the mark travels as an image data URI.
+LOGO = ('<img class="console-logo" alt="" src="data:image/svg+xml;base64,'
+        + b64encode(LOGO_SVG.encode()).decode() + '">')
 
-@st.cache_data(show_spinner=False)
-def artwork_data_uri(modified_ns):
-    """Cache the local PNG as a data URI; its modification time invalidates the cache."""
-    return "data:image/png;base64," + b64encode(ARTWORK.read_bytes()).decode("ascii")
+# Headline score shown on the display for each task, and how to print it.
+HEADLINE = {"classification": ("accuracy", "{:.1%}"), "regression": ("r2", "{:.3f}"),
+            "clustering": ("silhouette_score", "{:.3f}")}
 
 
 def render_studio_header():
-    """Draw the masthead and illustrated listening-room hero with ambient motion."""
+    """Draw the console strip and intro panel; return the slot for the live status display."""
     css = (ROOT / "assets" / "studio.css").read_text(encoding="utf-8")
-    artwork = artwork_data_uri(ARTWORK.stat().st_mtime_ns)
-    st.html(f'<style>:root {{ --studio-art: url("{artwork}"); }}\n{css}</style>')
-    with st.container(key="studio-masthead"):
-        st.html(translated_html("""
-            <div class="studio-brand">
-                <span class="studio-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-                <div><span class="studio-wordmark">TimbreLab<span class="brand-dot">.</span></span>
-                <span class="studio-descriptor">MUSIC FEATURE STUDIO</span></div>
+    st.html(f"<style>{css}</style>")
+    with st.container(key="console-strip", horizontal=True, vertical_alignment="center"):
+        st.html(translated_html(f"""
+            <div class="console-brand">
+                {LOGO}
+                <span class="console-wordmark">TIMBRELAB</span>
+                <span class="console-tag">M112 · MUSIC FEATURE STUDIO</span>
             </div>
-        """))
-    st.html(translated_html("""
-        <div class="studio-atmosphere" aria-hidden="true">
-            <div class="atmosphere-image"></div>
-            <div class="ambient-halo halo-one"></div><div class="ambient-halo halo-two"></div>
-        </div>
-        <section class="studio-hero" aria-label="Welcome to TimbreLab">
-            <div class="hero-art" aria-hidden="true"><div class="hero-image"></div></div>
-            <div class="hero-content">
-                <p class="studio-eyebrow"><span></span> MADE FOR CURIOUS EARS</p>
-                <h1>Find the patterns<br>in your <em>sound.</em></h1>
-                <p class="hero-description">A space to explore music, uncover its character,<br class="desktop-break">
-                    and turn audio features into discoveries.</p>
-                <div class="hero-tags"><span>Classify genres</span><span>Predict tempo</span><span>Discover patterns</span></div>
+        """), width="stretch")
+        st.button("Français" if st.session_state.get("language", "en") == "en" else "English",
+                  key="language_switch", on_click=toggle_language, icon=":material/translate:")
+    with st.container(key="console-intro", horizontal=True, vertical_alignment="center"):
+        st.html(f"""
+            <div class="console-intro-text">
+                <p>{escape(t("Import a table, explore it, train a model and export the evidence. "
+                             "Built around music features, open to any dataset."))}</p>
+                <div class="console-chips"><span>{escape(t("Classify"))}</span>
+                <span>{escape(t("Regress"))}</span><span>{escape(t("Cluster"))}</span></div>
             </div>
-            <div class="hero-caption" aria-hidden="true">
-                <span class="sound-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-                <span>A different way to listen.</span>
-            </div>
-        </section>
-    """))
+        """, width="stretch")
+        return st.empty()
+
+
+def show_status(slot, filename=None, table=None, result=None):
+    """Fill the header display with the current dataset and the last trained model."""
+    rows = f"{len(table):,}" if table is not None else "—"
+    model, score = "—", "—"
+    if result and not result["metadata"].get("sample_preview"):
+        metadata = result["metadata"]
+        model = next((label for label, name in MODELS[metadata["task"]].items()
+                      if name == metadata["model_name"]), metadata["model_name"])
+        metric, form = HEADLINE[metadata["task"]]
+        value = result["metrics"].get(metric)
+        score = form.format(value) if isinstance(value, (int, float)) else "—"
+    cells = [("SOURCE", filename or t("No dataset")), ("ROWS", rows), ("MODEL", t(model)), ("SCORE", score)]
+    readout = "".join(f'<div><span>{escape(t(label))}</span><b>{escape(str(value))}</b></div>'
+                      for label, value in cells)
+    meter = "".join("<i></i>" for _ in range(14))
+    live = " is-live" if table is not None else ""
+    slot.html(f'<div class="console-display{live}"><div class="console-readout">{readout}</div>'
+              f'<div class="console-meter" aria-hidden="true">{meter}</div></div>')
 
 
 def section_heading(step, title, description=None):
@@ -61,6 +83,6 @@ def section_heading(step, title, description=None):
 
 
 def show_footer():
-    """Close the workspace with a quiet brand signature."""
-    st.html(translated_html('<footer class="studio-footer"><span>TimbreLab / MUSIC FEATURE STUDIO</span>'
-            '<span>For the art of understanding sound.</span></footer>'))
+    """Close the workspace with a quiet signature line."""
+    st.html(translated_html(f'<footer class="studio-footer"><span>{LOGO}TIMBRELAB</span>'
+            '<span>M112 · MUSIC FEATURE STUDIO</span></footer>'))
