@@ -234,3 +234,11 @@ def test_export_bundle_contains_extra_charts():
         names = archive.namelist()
         assert "07-feature-importance.png" in names and "10-scores-per-class.csv" in names
         assert "07-feature-importance.png" in archive.read("01-start-here.txt").decode()
+
+
+def test_scatter_with_same_column_on_both_axes_does_not_crash():
+    app = make_app()
+    y = next(box for box in app.selectbox if box.key and box.key.startswith("scatter_y_"))
+    x = next(box for box in app.selectbox if box.key and box.key.startswith("scatter_x_"))
+    y.set_value(x.value).run()
+    assert not app.exception

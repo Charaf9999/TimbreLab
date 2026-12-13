@@ -10,11 +10,10 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import classification_report
 
-from timbrelab.charts import ACCENT, GOLD, HEATMAP, plt, studio_axes
+from timbrelab.charts import ACCENT, DIVERGING, HIGHLIGHT, INK, MUTED, SURFACE, plt, studio_axes
 from timbrelab.i18n import t
 
-TEXT = "#f4efe5"
-MUTED = "#c7d1bf"
+TEXT = INK
 
 
 def per_class_report(predictions: pd.DataFrame) -> pd.DataFrame:
@@ -63,7 +62,7 @@ def fit_curve_chart(curve: dict | None, predictions: pd.DataFrame, target: str):
     keep = np.isfinite(x) & np.isfinite(y)
     fig, ax = studio_axes()
     ax.scatter(x[keep], y[keep], color=ACCENT, alpha=.7, s=22, label=t("Test rows"))
-    ax.plot(curve["x"], curve["y"], color=GOLD, linewidth=2.2, label=t("Fitted model"))
+    ax.plot(curve["x"], curve["y"], color=HIGHLIGHT, linewidth=2.2, label=t("Fitted model"))
     ax.set(xlabel=curve["feature"], ylabel=target, title=t("Fitted line or curve"))
     legend = ax.legend(frameon=False)
     for text in legend.get_texts():
@@ -78,7 +77,7 @@ def residual_chart(predictions: pd.DataFrame):
     if not keep.any():
         return None
     fig, ax = studio_axes()
-    ax.axhline(0, color=GOLD, linestyle="--")
+    ax.axhline(0, color=HIGHLIGHT, linestyle="--")
     ax.scatter(predicted[keep], actual[keep] - predicted[keep], color=ACCENT, alpha=.7, s=22)
     ax.set(xlabel=t("Predicted value"), ylabel=t("Residual (actual − predicted)"),
            title=t("Residuals: no visible pattern means the model captured the trend"))
@@ -91,7 +90,7 @@ def comparison_chart(table: pd.DataFrame, metric: str):
     data = table.sort_values(metric)
     fig, ax = studio_axes()
     fig.set_size_inches(7.5, max(3.2, len(data) * 0.42 + 1.2))
-    colors = [GOLD if i == len(data) - 1 else ACCENT for i in range(len(data))]
+    colors = [HIGHLIGHT if i == len(data) - 1 else ACCENT for i in range(len(data))]
     if metric in ("mae", "rmse"):
         colors = colors[::-1]
     ax.barh(data["Model"], data[metric], color=colors)
@@ -110,7 +109,7 @@ def k_scan_chart(scan: pd.DataFrame | None):
     ax.plot(scan["k"], scan["inertia"], marker="o", color=ACCENT, label=t("Inertia (elbow)"))
     ax.set(xlabel="k", ylabel=t("Inertia"), title=t("Choosing k: elbow and silhouette"))
     second = ax.twinx()
-    second.plot(scan["k"], scan["silhouette_score"], marker="s", color=GOLD, label=t("Silhouette score"))
+    second.plot(scan["k"], scan["silhouette_score"], marker="s", color=HIGHLIGHT, label=t("Silhouette score"))
     second.tick_params(colors=MUTED)
     second.set_ylabel(t("Silhouette score"), color=MUTED)
     for spine in second.spines.values():
@@ -130,13 +129,13 @@ def correlation_chart(table: pd.DataFrame, columns: list[str]):
     size = max(4.5, len(columns) * 0.45 + 1.5)
     fig, ax = studio_axes()
     fig.set_size_inches(min(size + 1.5, 12), min(size, 11))
-    image = ax.imshow(corr.to_numpy(), cmap=HEATMAP, vmin=-1, vmax=1)
+    image = ax.imshow(corr.to_numpy(), cmap=DIVERGING, vmin=-1, vmax=1)
     ax.set_xticks(range(len(columns)), columns, rotation=60, ha="right", fontsize=7)
     ax.set_yticks(range(len(columns)), columns, fontsize=7)
     if len(columns) <= 12:
         for row, col in np.ndindex(corr.shape):
             ax.text(col, row, f"{corr.iat[row, col]:.2f}", ha="center", va="center", fontsize=7,
-                    color="#172019" if corr.iat[row, col] > .45 else TEXT)
+                    color=SURFACE if corr.iat[row, col] > .45 else TEXT)
     colorbar = fig.colorbar(image, ax=ax, fraction=.04)
     colorbar.ax.tick_params(colors=MUTED)
     ax.set_title(t("Correlation between numeric columns"), loc="left", color=TEXT)
