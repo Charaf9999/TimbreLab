@@ -179,7 +179,7 @@
 [data-testid="stMetricLabel"] p {
   font-family: var(--mono); font-size: .66rem; letter-spacing: .12em; text-transform: uppercase; color: #b8b5ac;
 }
-[data-testid="stMetricValue"] { font-family: var(--mono); font-variant-numeric: tabular-nums; color: #f2efe6; }
+[data-testid="stMetricValue"] { font-family: var(--mono); font-variant-numeric: tabular-nums; color: #f2efe6; font-size: clamp(1.35rem, 2.3vw, 1.85rem); }
 [data-testid="stDataFrame"] { border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 [data-testid="stImage"] { border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: var(--key); }
 [data-testid="stImage"] img { display: block; }
